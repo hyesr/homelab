@@ -74,7 +74,7 @@ make start       # start them again (VMs only, no playbook)
 make status      # list the VMs
 make ping        # check that Ansible reaches every node
 make provision   # re-run the playbook; a second run reports no changes
-make down        # delete the VMs and the cluster
+make down        # delete the VMs and the cluster: asks you to type "homelab" (CONFIRM=homelab skips it)
 ```
 
 **Upgrading K3s:** change `k3s_version` and `k3s_install_script_checksum` (the command to get it is in the file) in `ansible/inventory/group_vars/k3s_cluster.yml`, and run `make provision`. The playbook upgrades the server first, then the workers one at a time (not yet exercised with a real upgrade). `make help` lists every target.
