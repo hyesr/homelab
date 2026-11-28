@@ -1,6 +1,6 @@
 ---
 # home.arpa is the domain reserved for home networks (RFC 8375).
-# Until Pi-hole serves it, add the host to /etc/hosts on your devices.
+# Until a local DNS serves it, add the host to /etc/hosts on your devices.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

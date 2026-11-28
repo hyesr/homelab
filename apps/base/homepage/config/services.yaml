@@ -3,6 +3,6 @@
 # Empty on purpose: apps appear on the dashboard through annotations on their Ingress
 # (see kubernetes.yaml), so each app declares its own entry next to its manifests:
 #   gethomepage.dev/enabled: "true"
-#   gethomepage.dev/name: Pi-hole
-#   gethomepage.dev/group: Network
+#   gethomepage.dev/name: Example app
+#   gethomepage.dev/group: Apps
 []
