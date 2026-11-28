@@ -1,0 +1,7 @@
+# GitHub's language statistics (Linguist) skip YAML by default, so a repo made of
+# Kubernetes and Ansible YAML showed up as "Makefile". Count it.
+*.yaml linguist-detectable=true
+*.yml linguist-detectable=true
+
+# Written by the Flux CLI, not by hand: left out of the statistics, and collapsed in diffs.
+clusters/homelab/flux-system/** linguist-generated=true
