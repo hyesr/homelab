@@ -1,10 +1,29 @@
 # homelab
 
+[![CI](https://github.com/hyesr/homelab/actions/workflows/ci.yml/badge.svg)](https://github.com/hyesr/homelab/actions/workflows/ci.yml)
+
 A three-node Kubernetes cluster on a Mac mini (M4, 16 GB), built entirely from code and managed with GitOps.
 
-> **Status: early stage.** The VMs, CI, the K3s cluster, GitOps with Flux, the internal CA and the first app (a dashboard) work. This repository grows one stage at a time, and each stage is committed once it actually runs on the Mac mini. The roadmap below is ticked only for things that work.
+> **Status:** the core platform runs: VMs, K3s, GitOps with Flux, an internal CA and a first app. Next: a separate repository for my own apps, then secrets with SOPS and age. This repository grows one stage at a time, each stage is committed once it actually runs on the Mac mini, and the roadmap below is ticked only for things that work.
 
-## The plan
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph gh["GitHub"]
+    pr["Pull request"] -->|"Lint + Validate"| main["main"]
+  end
+  subgraph mac["Mac mini"]
+    ansible["Ansible"]
+    subgraph k3s["K3s on 3 Lima VMs: 1 server, 2 agents"]
+      flux["Flux"] --> cm["cert-manager + internal CA"] --> hp["Homepage"]
+      traefik["Traefik"] --> hp
+    end
+  end
+  ansible -->|"installs K3s"| k3s
+  main -->|"SSH, read-only deploy key"| flux
+  you["Browser on the Mac"] -->|"HTTPS, home.arpa"| traefik
+```
 
 | Layer | Tool | Role |
 | --- | --- | --- |
@@ -12,8 +31,17 @@ A three-node Kubernetes cluster on a Mac mini (M4, 16 GB), built entirely from c
 | Provisioning | [Ansible](https://docs.ansible.com) | Installs and configures K3s on the VMs |
 | Kubernetes | [K3s](https://k3s.io) | One control plane and two workers |
 | GitOps | [Flux](https://fluxcd.io) | Reconciles the cluster from this repository |
+| Ingress | [Traefik](https://traefik.io/traefik/) (bundled with K3s) | Routes HTTPS to the apps |
 | TLS | [cert-manager](https://cert-manager.io) | Internal certificate authority for the apps |
 | First app | [Homepage](https://gethomepage.dev) | A dashboard for the homelab |
+
+## Highlights
+
+- **GitOps:** every change is a pull request gated by lint and schema validation, Flux's own installation included. Flux applies `main` with a read-only deploy key: the cluster can read the repository but never push to it.
+- **Ordering:** controllers first, then the resources that use their CRDs, then the apps, chained with Flux `dependsOn`.
+- **Security:** an agent-only join token, `restricted` Pod Security, a NetworkPolicy, SHA-pinned CI with a read-only token, and an internal CA limited to `home.arpa` with X.509 name constraints, tested to reject any other domain.
+- **Staged history:** each stage was merged as a pull request only after it ran; problems found along the way are separate `fix` commits.
+- **Recovery:** a full rebuild was restored from Git.
 
 ## Roadmap
 
@@ -24,13 +52,23 @@ A three-node Kubernetes cluster on a Mac mini (M4, 16 GB), built entirely from c
 - [x] CI: validate the Kubernetes manifests
 - [x] cert-manager and the internal CA
 - [x] Homepage dashboard
-- [ ] Reach the apps from the LAN
-- [ ] Pi-hole
+
+Next:
+
+- [ ] A separate repository for my own apps, synced by Flux with permissions limited to its namespace
 - [ ] Secrets with SOPS and age
-- [ ] Backups of the persistent volumes
 - [ ] Lightweight monitoring
-- [ ] Gateway API instead of Ingress
-- [ ] A kubeadm-based Kubernetes cluster built the same way, to compare with K3s
+
+Later:
+
+- [ ] Reach the apps from the LAN (after SOPS: the dashboard needs its login first)
+- [ ] Backups of the persistent volumes (with the first app that stores data)
+
+Ideas, not planned:
+
+- Gateway API instead of Ingress
+- A kubeadm-based cluster built the same way, to compare with K3s
+- A VPS created with Terraform and configured by the same Ansible roles
 
 ## Getting started
 
