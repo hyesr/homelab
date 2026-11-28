@@ -49,7 +49,7 @@ The Kubernetes project retired ingress-nginx in March 2026, so it receives no se
 
 From the Mac, Lima forwards ports 80 and 443 to Traefik. macOS lets a normal user bind ports below 1024 only on the wildcard address, so Lima listens on all interfaces but closes every connection that does not come from the Mac itself (its "pseudoloopback" forwarder): the apps answer on `https://<name>.home.arpa` from the Mac, and devices on the LAN get their connection closed.
 
-**Next step:** move to Gateway API once the basics work.
+**Later, maybe:** Gateway API is one of the roadmap's ideas. Traefik already supports it, so moving would change the routing objects, not the controller.
 
 ## 7. A dashboard (Homepage) as the first app
 
