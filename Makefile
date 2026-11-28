@@ -39,8 +39,8 @@ start: ## Start the VMs again after a stop
 stop: ## Stop the VMs but keep their state
 	bash scripts/vms.sh stop
 
-down: ## Delete the VMs (this destroys the cluster and its data)
-	bash scripts/vms.sh down
+down: ## Delete the VMs and the cluster (asks you to type "homelab"; CONFIRM=homelab skips it)
+	CONFIRM="$(CONFIRM)" bash scripts/vms.sh down
 
 status: ## Show the VMs
 	bash scripts/vms.sh status

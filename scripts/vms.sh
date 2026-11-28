@@ -17,6 +17,9 @@ NETWORK="lima:user-v2"
 # Keep in sync with ansible/inventory/hosts.yml (Lima instance name == inventory name).
 NODES=(homelab-cp homelab-w1 homelab-w2)
 
+# The word `down` asks for before deleting anything (the instances' common prefix).
+CLUSTER_NAME="homelab"
+
 log() { echo "==> $*"; }
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -90,15 +93,40 @@ cmd_stop() {
   done
 }
 
+# Deleting the VMs destroys the cluster and the keys that live only in it (the Flux
+# deploy key, the internal CA), so `down` asks first. CONFIRM=<name> answers in advance
+# (for scripts); with no terminal to ask on and no CONFIRM, it refuses.
+confirm_down() {
+  local answer
+  if [ -n "${CONFIRM:-}" ]; then
+    [ "$CONFIRM" = "$CLUSTER_NAME" ] || die "CONFIRM=${CONFIRM} does not match \"${CLUSTER_NAME}\", nothing deleted"
+    return 0
+  fi
+  [ -t 0 ] || die "refusing to delete without confirmation, run: make down CONFIRM=${CLUSTER_NAME}"
+  echo "This deletes $* and the cluster with all its data."
+  printf 'Type "%s" to confirm: ' "$CLUSTER_NAME"
+  read -r answer || answer=""
+  [ "$answer" = "$CLUSTER_NAME" ] || die "confirmation did not match, nothing deleted"
+}
+
 cmd_down() {
   require_limactl
-  local i
+  local i node
+  local existing=()
   for ((i = ${#NODES[@]} - 1; i >= 0; i--)); do
     if instance_exists "${NODES[$i]}"; then
-      log "deleting instance ${NODES[$i]}"
-      limactl delete --force "${NODES[$i]}"
+      existing+=("${NODES[$i]}")
     fi
   done
+  if [ ${#existing[@]} -eq 0 ]; then
+    log "no instances to delete"
+  else
+    confirm_down "${existing[@]}"
+    for node in "${existing[@]}"; do
+      log "deleting instance $node"
+      limactl delete --force "$node"
+    done
+  fi
   rm -f "$SSH_CONFIG"
 }
 
