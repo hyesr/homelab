@@ -100,7 +100,7 @@ flux get sources git                                                            
 flux get kustomizations                                                           # flux-system: Ready, same commit
 ```
 
-The private key exists only in the cluster, so `make down` loses it: after a rebuild, create a new one and delete the old deploy key on GitHub. From a fork, change `url` in `gotk-sync.yaml` and the `--url` above to your repository.
+The private key exists only in the cluster, so `make down` loses it (see [After a rebuild](#after-a-rebuild)). From a fork, change `url` in `gotk-sync.yaml` and the `--url` above to your repository.
 
 **Upgrading Flux:** regenerate the components with the new CLI (`flux install --export > clusters/homelab/flux-system/gotk-components.yaml`) and merge it through a pull request; Flux applies its own upgrade (not yet exercised with a real upgrade).
 
@@ -116,9 +116,28 @@ security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db 
 open https://dashboard.home.arpa
 ```
 
-Safari, Chrome and macOS's own `curl` use the keychain; Firefox keeps its own list of CAs. Thanks to the name constraints, a CA you trust this way cannot vouch for any domain outside `home.arpa`. Its key lives only in the cluster, so after `make down` and `make up` there is a new CA: delete the old `homelab-ca` in Keychain Access and trust the new one.
+Safari, Chrome and macOS's own `curl` use the keychain; Firefox keeps its own list of CAs. Thanks to the name constraints, a CA you trust this way cannot vouch for any domain outside `home.arpa`. Its key lives only in the cluster, so a rebuild brings a new CA (see [After a rebuild](#after-a-rebuild)).
 
 Apps add themselves to the dashboard with `gethomepage.dev/*` annotations on their Ingress; the dashboard's own config is in `apps/base/homepage/config/`.
+
+## After a rebuild
+
+`make down` deletes the VMs and the cluster (it asks you to type `homelab` first). After `make up`, everything described in Git comes back once Flux is installed again, but two keys lived only in the old cluster and are new now: Flux's deploy key and the internal CA.
+
+1. **Flux and its deploy key.** Run the install steps in [GitOps with Flux](#gitops-with-flux). In the repository's **Settings → Deploy keys**, delete the old key and add the new one, with **Allow write access** unchecked. A couple of minutes later `flux get kustomizations` shows `flux-system`, `infra-controllers`, `infra-configs` and `apps` Ready: cert-manager, a new CA (already limited to `home.arpa`) and the dashboard are back.
+2. **The new CA on the Mac.** The keychain still trusts the old CA, so the dashboard fails until it is swapped:
+
+   ```bash
+   security remove-trusted-cert ~/homelab-ca.crt                                    # the old CA file, still on disk
+   security delete-certificate -c homelab-ca ~/Library/Keychains/login.keychain-db
+   kubectl -n cert-manager get secret homelab-ca-secret -o jsonpath='{.data.tls\.crt}' | base64 -d > ~/homelab-ca.crt
+   openssl x509 -in ~/homelab-ca.crt -noout -subject -ext nameConstraints           # CN=homelab-ca, Permitted: DNS:home.arpa
+   security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db ~/homelab-ca.crt
+   /usr/bin/curl -sS -o /dev/null -w '%{http_code}\n' https://dashboard.home.arpa/  # 200: macOS's curl uses the keychain
+   ```
+
+   The first and the fifth command ask for your password. To compare the CA with another device, hash its bytes (`openssl x509 -in ~/homelab-ca.crt -outform der | shasum -a 256`): OpenSSL 4.1 prints a wrong fingerprint when `-fingerprint` is combined with `-ext`.
+3. **Other copies of the kubeconfig**, such as one loaded into a desktop app, still hold the old cluster's credentials: load `~/.kube/homelab.yaml` again.
 
 ## Development
 
